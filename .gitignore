@@ -1,0 +1,18 @@
+.venv/
+backup/
+__pycache__/
+*.pyc
+
+# 영상은 올리지 않음
+*.mp4
+*.mov
+*.avi
+*.mkv
+*.m4v
+
+# 포즈 모델 파일 (README 의 명령으로 받음)
+models/
+
+# data 폴더는 관절 좌표(raw_keypoints)만 올림
+data/*
+!data/raw_keypoints/
