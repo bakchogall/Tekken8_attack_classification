@@ -50,6 +50,8 @@ Invoke-WebRequest -Uri "https://storage.googleapis.com/mediapipe-models/pose_lan
 | 6. **최종 모델 학습** | `python scripts/p3_train_final.py` | `checkpoints/final_model.pth`, `results/time_weights.png` |
 | 7. 테스트 평가 (한 번만) | `python scripts/p4_predict_tekken.py` | `results/test_predictions.csv`, `results/test_results.json`, `results/confusion_matrix.png` |
 | 8. 데모 영상 | `python scripts/p5_demo_overlay.py` | `demo/demo_all.mp4` |
+| 9. 보고서 그림 | `python scripts/p6_report_figures.py` | `results/fig_*.png` |
+| 참고. 교차검증 영상별 예측 | `python scripts/p3_cv_predictions.py` | `results/cv_predictions_T3.csv` |
 | 참고. 카메라 움직임 확인 | `python scripts/check_camera.py` | `results/camera_check.json` |
 
 - 1단계와 8단계는 원본 영상(`data/raw_videos`, `data/test_videos`)이 있어야 합니다.
