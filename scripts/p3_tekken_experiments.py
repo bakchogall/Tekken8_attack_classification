@@ -1,7 +1,9 @@
 # p3_tekken_experiments.py
 # 철권 판정 높이(High/Middle/Low) 분류 실험. 영상(클립) 단위 교차검증으로 베이스라인과 개선안을 같은 조건에서 비교한다.
-#   입력: data/raw_keypoints/<클래스>/*.npz  (p1_create_raw_keypoints_tekken_v4.py 결과)
+#   입력: data/raw_keypoints_mediapipe/<클래스>/*.npz  (p1_create_raw_keypoints_tekken_v4.py 결과)
 #   출력: results/experiments.json  (실험별 정확도, 혼동 행렬, 클립별 예측)
+#   사용: python scripts/p3_tekken_experiments.py [키포인트 폴더] [결과 파일 이름]
+#   모든 영상은 30fps 로 맞춘 뒤 비교한다 (영상마다 60fps / 30fps 가 섞여 있음)
 #   평가 방식 2가지: (1) 클래스별로 고르게 나눈 5겹 교차검증 x 3번 반복  (2) 캐릭터 하나씩 빼기(처음 보는 캐릭터)
 #   실험
 #     E0  베이스라인: p2/p3 와 같은 방식 (감지된 프레임 30개씩, 15칸 이동, 원래 좌표, 같은 MLP)
@@ -15,7 +17,7 @@ import torch, torch.nn as nn
 from sklearn.metrics import f1_score, confusion_matrix
 torch.set_num_threads(2)
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ROOT = os.path.join(BASE, 'data', 'raw_keypoints') + os.sep
+ROOT = (sys.argv[1] if len(sys.argv) > 1 else os.path.join(BASE, 'data', 'raw_keypoints_mediapipe')).rstrip('/\\') + os.sep   # 다른 폴더로 실험하려면 인자로 경로
 OUT_DIR = os.path.join(BASE, 'results')
 CLS = ['High', 'Middle', 'Low']
 W = 30
@@ -23,7 +25,11 @@ END = [15, 16, 27, 28]   # 손목, 발목
 
 
 def load(path):
-    d = np.load(path)['data']; fr = d[:, 0].astype(int); lm = d[:, 1].astype(int)
+    """30fps 로 맞춘 3D 좌표 (영상마다 60fps / 30fps 가 섞여 있어서)"""
+    z = np.load(path); d = z['data']
+    step = max(1, int(round(float(z['fps']) / 30))) if 'fps' in z.files else 1
+    d = d[d[:, 0].astype(int) % step == 0]
+    fr = d[:, 0].astype(int) // step; lm = d[:, 1].astype(int)
     T = fr.max() + 1; X = np.full((T, 33, 3), np.nan); X[fr, lm] = d[:, 2:5]
     return X
 
@@ -179,6 +185,7 @@ if __name__ == '__main__':
         R[key] = {'5겹': run(mk_tr, mk_te, name + ' [5겹]'),
                   '캐릭터빼기': run(mk_tr, mk_te, name + ' [캐릭터 빼기]', group='char')}
     globals()['MLP'] = base_mlp
-    with open(os.path.join(OUT_DIR, 'experiments.json'), 'w', encoding='utf-8') as fp:
+    out_name = sys.argv[2] if len(sys.argv) > 2 else 'experiments.json'
+    with open(os.path.join(OUT_DIR, out_name), 'w', encoding='utf-8') as fp:
         json.dump(R, fp, ensure_ascii=False, indent=1, default=float)
-    print('저장:', os.path.join(OUT_DIR, 'experiments.json'))
+    print('저장:', os.path.join(OUT_DIR, out_name))

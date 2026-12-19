@@ -7,3 +7,5 @@ scipy==1.17.1
 torch==2.15.0
 matplotlib==3.11.2
 viser==1.1.1
+ultralytics==8.4.242
+openvino==2026.5.1

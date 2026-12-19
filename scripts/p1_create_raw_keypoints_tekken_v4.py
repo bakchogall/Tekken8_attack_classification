@@ -1,10 +1,12 @@
 # p1_create_raw_keypoints_tekken_v4.py
 # 철권 영상에서 "공격 캐릭터"의 3D 관절 좌표(33개)를 뽑아 .npz 로 저장한다.
 #
-#   data/raw_videos/<클래스>/*.mp4   →  data/raw_keypoints/<클래스>/*.npz   (학습용)
+#   data/raw_videos/<클래스>/*.mp4   →  data/raw_keypoints_mediapipe/<클래스>/*.npz   (비교 실험용)
 #   data/test_videos/<클래스>/*.mp4  →  data/test_keypoints/<클래스>/*.npz  (테스트용)
 #   저장 형식은 p1_create_raw_keypoints.py 와 같다 (data, image, image_size) → p2 를 그대로 쓸 수 있음.
-#   추가로 chosen(프레임별로 고른 사람: 0/1 = 두 명 인식에서 고름, -1 = 다시 찾기로 복원)을 저장한다.
+#   추가로 chosen(프레임별로 고른 사람: 0/1 = 두 명 인식에서 고름, -1 = 다시 찾기로 복원)과
+#   fps(영상의 초당 프레임 수, 영상마다 다를 수 있어서 특징 계산 때 30fps로 맞추는 데 씀),
+#   mannequin(마네킹 화면 좌표: 프레임 번호 + 관절 33개의 x, y, visibility. 공격 높이를 재는 '자'로만 씀)를 저장한다.
 #
 # 기존 방식(한 명 인식)의 문제와 이 파일에서 바꾼 것:
 #   1) 한 명만 추적해서 마네킹으로 넘어감        → 두 명을 동시에 인식 (MediaPipe Tasks PoseLandmarker, num_poses=2)
@@ -30,8 +32,8 @@ from mediapipe.tasks.python import vision
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # final_project 폴더
 TRAIN_VIDEO_DIR = os.path.join(ROOT, "data", "raw_videos")
 TEST_VIDEO_DIR = os.path.join(ROOT, "data", "test_videos")
-RAW_KEYPOINT_DIR = os.path.join(ROOT, "data", "raw_keypoints")
-RAW_TEST_DIR = os.path.join(ROOT, "data", "test_keypoints")
+RAW_KEYPOINT_DIR = os.path.join(ROOT, "data", "raw_keypoints_mediapipe")   # 최종 모델은 YOLO 결과(data/raw_keypoints)를 쓴다. 이 폴더는 비교 실험(E0~T1)용
+RAW_TEST_DIR = os.path.join(ROOT, "data", "test_keypoints_mediapipe")
 MODEL_PATH = os.path.join(ROOT, "models", "pose_landmarker_heavy.task")
 VIDEO_EXTS = (".mp4", ".mov", ".avi", ".mkv", ".m4v")
 
@@ -156,6 +158,7 @@ def extract(video_path, out_path, buf):
     tA = tM = None; pA = pM = None            # 겉모습 기억, 직전 골반 위치 (A=공격 캐릭터, M=마네킹)
     last_p, last_f = None, None
     rows, img_rows, chosen = [], [], []
+    m_rows = []                               # 마네킹 화면 좌표 (높이를 재는 기준으로만 사용)
     fi = 0; n_redet = 0
     while True:
         ret, frame = cap.read()
@@ -180,7 +183,7 @@ def extract(video_path, out_path, buf):
             valid.append(k)
         hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
         Hs = {k: hist_of(hsv, dets[k][0], w, h) for k in valid}
-        a = None
+        a = None; m = None
         if tA is None:
             if len(valid) >= 2:               # 두 명이 보이는 첫 프레임: 왼쪽 = 공격 캐릭터
                 o = sorted(valid, key=lambda k: hipc(dets[k][0])[0])
@@ -210,8 +213,11 @@ def extract(video_path, out_path, buf):
                 if cost(k, "A") < cost(k, "M"):
                     a = k; pA = hipc(dets[k][0])
                 else:
-                    pM = hipc(dets[k][0])
+                    m = k; pM = hipc(dets[k][0])
 
+        if m is not None and tA is not None:
+            mp_ = dets[m][0]
+            m_rows.append([fi] + mp_[:, :3].reshape(-1).tolist())   # 프레임, (x, y, visibility) x 33
         pick = None
         if a is not None:
             pick = dets[a]; chosen.append([fi, a])
@@ -236,7 +242,9 @@ def extract(video_path, out_path, buf):
     np.savez(out_path, data=np.array(rows, dtype=np.float64),
              image=np.asarray(img_rows, dtype=np.float32),
              image_size=np.array([W, H - y0], dtype=np.int32),
-             chosen=np.asarray(chosen, dtype=np.int32))
+             chosen=np.asarray(chosen, dtype=np.int32),
+             fps=np.float32(fps),
+             mannequin=np.asarray(m_rows, dtype=np.float32).reshape(-1, 1 + 33 * 3))
     n_saved = len(chosen)
     print(f"  📌 저장: {os.path.basename(out_path)}  (전체 {fi}프레임 중 {n_saved}프레임, 그중 다시 찾기로 복원 {n_redet})")
 
