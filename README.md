@@ -16,6 +16,7 @@
 - 출처: YouTube 채널 ToniToniVersus 의 "Tekken 8 - <캐릭터> Full Move List (Launch Version)" 영상을 기술 단위로 직접 잘라 썼습니다. 연습 모드, 마네킹 상대, 공격 캐릭터가 왼쪽에서 시작합니다.
 - 캐릭터 11명: Asuka, Bryan, Claudio, Dragunov, Hwoarang, Jun, Kazuya, King, Lars, Paul, Reina
 - 판정은 공식 기술표 기준입니다. 타마다 판정이 다른 기술과 잡기는 넣지 않았습니다.
+- 영상(파일) 이름(예: `Law_OneTwo`)은 분류하기 쉽게 붙인 별칭으로, 공식 기술명과 다를 수 있습니다. 판정(라벨)은 공식 기술표 기준입니다.
 - 영상은 저장소에 올리지 않고, 뽑아낸 관절 좌표만 올립니다.
   - `data/raw_keypoints/` : YOLO 골격 (최종 모델용)
   - `data/raw_keypoints_mediapipe/` : MediaPipe 골격 (비교 실험 E0~T1 용)
